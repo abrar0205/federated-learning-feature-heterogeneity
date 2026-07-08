@@ -1,44 +1,42 @@
 # Federated Learning under Client Feature Heterogeneity: FedAvg vs FedBN on CIFAR-10
 
-A small, self-contained, **plain-PyTorch** benchmark that compares two classic
-federated learning aggregation strategies — **FedAvg** and **FedBN** — under
-simulated **client feature heterogeneity** on CIFAR-10.
+This project compares two federated learning strategies, FedAvg and FedBN, when
+each client sees images in a different visual style. I built it in PyTorch to get
+hands-on with how federated averaging behaves when clients are not identically
+distributed.
 
-> **Scope / honesty note.** This is **not** a medical image segmentation
-> project. It is a lightweight *preparation benchmark* that I built to learn the
-> core ideas of federated learning before starting a Master's thesis on
-> federated learning for heterogeneous medical image segmentation. The feature
-> heterogeneity here is *inspired by* scanner/acquisition differences between
-> hospitals, but it is simulated with simple CIFAR-10 image transformations. No
-> medical data, no BraTS/ImageCAS, and no novel method are involved.
+The setup is loosely motivated by multi-site medical imaging, where different
+hospitals use different scanners and protocols, so images look different from
+site to site even when the labels mean the same thing. I simulate that effect on
+CIFAR-10 with a few simple image transforms. It is a small learning project, not
+a medical study: no medical data, no segmentation, and no new method.
 
 ---
 
 ## Motivation
 
 ### Why federated learning?
-Federated Learning (FL) lets multiple parties (e.g. hospitals) collaboratively
-train a shared model **without moving their raw data off-site**. Only model
-updates are exchanged. This is attractive in healthcare, where data is
-privacy-sensitive, siloed, and often cannot legally leave the institution.
+Federated learning lets several parties, such as hospitals, train a shared model
+without moving their raw data off-site; only the model updates are exchanged.
+That matters in healthcare, where data is sensitive, siloed, and often cannot
+legally leave the institution.
 
 ### Why does feature heterogeneity matter?
-In practice the clients' data are **not** identically distributed. A common and
-important case in medical imaging is **feature (covariate) shift**: different
-hospitals use different scanners, vendors, field strengths, and acquisition
-protocols, so the *appearance/style* of the images differs even when the
-underlying anatomy and labels are comparable. Formally, `P(x)` changes across
-sites while `P(y | x)` stays roughly the same.
+In practice clients rarely have identically distributed data. One common case is
+feature (covariate) shift: different hospitals use different scanners, vendors,
+field strengths, and acquisition protocols, so the appearance of the images
+differs even when the underlying content and labels are comparable. In other
+words, P(x) changes across sites while P(y | x) stays roughly the same.
 
-Standard FedAvg averages **all** model weights, **including BatchNorm
-statistics**. When client input distributions differ, forcing a single shared
-set of normalisation statistics can hurt performance and make training less
-stable. **FedBN** addresses exactly this.
+FedAvg averages all model weights, including the BatchNorm statistics. When the
+input distributions differ, forcing a single shared set of normalisation
+statistics can hurt accuracy and make training less stable. FedBN is a small
+change that targets exactly this.
 
 ### How this maps onto CIFAR-10
-We simulate 5 "sites" by applying a fixed style transform to each client's
-images. The label distribution is kept identical (IID) across clients, so the
-**only** difference between clients is image appearance:
+I simulate 5 "sites" by applying a fixed style transform to each client's images.
+The label distribution stays identical (IID) across clients, so the only thing
+that differs between clients is image appearance:
 
 | Client | Style              | Simulated real-world analogy         |
 |:------:|--------------------|--------------------------------------|
@@ -57,36 +55,34 @@ Each communication round:
 1. the server broadcasts the global model to all clients,
 2. each client trains locally for a few steps,
 3. clients return their weights,
-4. the server averages **all** parameters, weighted by each client's number of
-   local samples:
+4. the server averages all parameters, weighted by each client's number of local
+   samples:
 
 $$
 w_{\text{global}} = \sum_{k} \frac{n_k}{n_{\text{total}}}\, w_k
 $$
 
-This average **includes** the BatchNorm affine parameters and the BatchNorm
-running statistics.
+This average includes the BatchNorm affine parameters and the BatchNorm running
+statistics.
 
 ### FedBN (Federated learning with local BatchNorm)
-FedBN is a tiny change to FedAvg: **do not aggregate the BatchNorm layers.**
-Each client keeps its **own** BatchNorm parameters (`weight`, `bias`) and running
-statistics (`running_mean`, `running_var`, `num_batches_tracked`) local, while
-still sharing/aggregating the convolutional and linear layers.
+FedBN is a small change to FedAvg: it does not aggregate the BatchNorm layers.
+Each client keeps its own BatchNorm parameters (`weight`, `bias`) and running
+statistics (`running_mean`, `running_var`, `num_batches_tracked`), while still
+sharing the convolutional and linear layers.
 
-**Why it helps under feature heterogeneity:** BatchNorm normalises activations
-using statistics estimated from the data. When clients have different image
-styles, their activation statistics genuinely differ. Averaging them (FedAvg)
-blends incompatible distributions. Keeping BatchNorm **local** lets each client
-absorb its own feature shift in the normalisation layers, while the rest of the
-network is still learned collaboratively. The result is a *personalised* model
-per client that typically trains more stably and reaches higher, more uniform
-accuracy across heterogeneous clients.
+Why it helps under feature heterogeneity: BatchNorm normalises activations using
+statistics estimated from the data. When clients have different image styles,
+their activation statistics genuinely differ, so averaging them (as FedAvg does)
+blends distributions that do not really belong together. Keeping BatchNorm local
+lets each client handle its own style in the normalisation layers, while the rest
+of the network is still learned together. Each client ends up with a slightly
+personalised model that tends to train more stably.
 
 ### Connection to multi-site medical imaging
-Site-specific BatchNorm is a well-known, lightweight way to handle scanner /
-protocol differences across hospitals. This benchmark is a minimal sandbox for
-that intuition before scaling up to real, heterogeneous medical images and to
-segmentation tasks.
+Keeping normalisation local per site is a known trick for handling scanner and
+protocol differences across hospitals. This project is just a small sandbox for
+that idea on natural images, before moving to real medical data and segmentation.
 
 ---
 
@@ -140,7 +136,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Everything runs on **CPU** by default; CUDA is used automatically if available
+Everything runs on CPU by default and uses CUDA automatically if it is available
 (`device: auto` in the configs). CIFAR-10 is downloaded automatically on first
 run into `data/`.
 
@@ -160,10 +156,10 @@ python src/main.py --config configs/fedbn_feature_skew.yaml
 
 Each run appends its per-round metrics to `experiments/results.csv` (re-running
 the same algorithm overwrites its previous rows, so the CSV always holds the
-latest FedAvg **and** FedBN results side by side).
+latest FedAvg and FedBN results side by side).
 
 ### Generate plots
-After running **both** algorithms:
+After running both algorithms:
 ```bash
 python src/visualization/plot_results.py
 ```
@@ -172,7 +168,7 @@ This writes three figures into `experiments/plots/`:
 - `loss_vs_rounds.png`
 - `final_accuracy_comparison.png`
 
-### Default (lightweight) settings
+### Default settings
 `5 clients`, `10 communication rounds`, `1 local epoch`, `batch size 64`,
 `lr 0.01`, `momentum 0.9`, `seed 42`, and `2000 train / 1000 test` samples per
 client (subsampled to keep CPU runs fast). Set
@@ -196,16 +192,16 @@ configs to use the full CIFAR-10 partition.
 | `client{i}_acc`   | individual client test accuracy (extra detail)                 |
 
 For FedAvg every client is evaluated with the shared global model; for FedBN
-every client is evaluated with the shared feature extractor **plus its own local
-BatchNorm**, which is how the models are actually deployed.
+every client is evaluated with the shared feature extractor plus its own local
+BatchNorm, which is how the models are actually deployed.
 
 ---
 
 ## Results
 
-All numbers below are from the default lightweight setup (5 clients, 10 rounds,
-1 local epoch, batch size 64, 2000 train / 1000 test samples per client) on CPU
-with `seed 42`. They are fully reproducible: re-running the two commands above
+All numbers below are from the default setup (5 clients, 10 rounds, 1 local
+epoch, batch size 64, 2000 train / 1000 test samples per client) on CPU with
+`seed 42`. They are fully reproducible: re-running the two commands above
 regenerates the same `experiments/results.csv`.
 
 ### Final round (round 10)
@@ -227,23 +223,21 @@ regenerates the same `experiments/results.csv`.
 
 ### What the results show
 
-- **FedBN converges faster and more uniformly at the start.** After a single
-  round it already reaches 35.8% global accuracy versus 30.9% for FedAvg, with a
+- FedBN converges faster and more uniformly at the start. After a single round
+  it already reaches 35.8% global accuracy versus 30.9% for FedAvg, with a
   noticeably tighter spread across clients (std 0.052 vs 0.087). Because each
   client normalises with BatchNorm statistics matched to its own image style,
   the styled clients are not held back by a blended global normalisation.
-- **FedBN helps the style-shifted clients whose content is preserved** — dark
-  (+5.9 pts), blur (+8.7 pts), and marginally contrast — which is exactly the
+- FedBN helps the style-shifted clients whose content is preserved: dark
+  (+5.9 pts), blur (+8.7 pts), and marginally contrast. This is exactly the
   covariate-shift case it targets.
-- **FedBN does not help every client.** The noisy client (client 3) is worse
-  under FedBN here (−8.4 pts): additive Gaussian noise removes information rather
-  than just re-styling it, so local BatchNorm cannot recover it, and the normal
-  client dips slightly too. This is an honest, seed-dependent nuance rather than
-  a uniform win.
-- **Final global accuracy is close** (51.3% vs 50.6%). At this deliberately small
-  scale the headline gap is modest; the value of the benchmark is demonstrating
-  the *mechanism* of local BatchNorm under feature shift, not chasing a large
-  number.
+- FedBN does not help every client. The noisy client (client 3) is worse under
+  FedBN here (-8.4 pts): additive Gaussian noise removes information rather than
+  just re-styling it, so local BatchNorm cannot recover it, and the normal client
+  dips slightly too. This is a seed-dependent nuance rather than a uniform win.
+- Final global accuracy is close (51.3% vs 50.6%). At this small scale the gap is
+  modest; the point of the benchmark is to show the mechanism of local BatchNorm
+  under feature shift, not to chase a large number.
 
 ### Figures
 
@@ -263,11 +257,11 @@ Final-round accuracy (error bars = standard deviation across clients):
 
 ## Limitations
 
-- CIFAR-10 natural images are only a **proxy** for medical images; the simulated
-  styles are hand-crafted and do not capture true scanner physics.
-- The task is **classification**, not segmentation.
-- Small model, few rounds, one local epoch, and subsampled data: results are
-  indicative, not state-of-the-art, and can vary with the seed.
+- CIFAR-10 natural images are only a proxy for medical images; the simulated
+  styles are hand-crafted and do not capture real scanner physics.
+- The task is classification, not segmentation.
+- Small model, few rounds, one local epoch, and subsampled data, so the results
+  are indicative rather than tuned and can vary with the seed.
 - The split is IID in labels (pure feature shift); real sites also differ in
   label distribution, class prevalence, and dataset size.
 - Only two strategies (FedAvg, FedBN) and a single hyper-parameter setting are
@@ -275,12 +269,12 @@ Final-round accuracy (error bars = standard deviation across clients):
 
 ## Future work
 
-- Move from classification to **segmentation** (e.g. a small U-Net on a toy or
-  public medical dataset).
-- Use **realistic domain shifts** (real multi-scanner / multi-site data) instead
-  of synthetic transforms.
+- Move from classification to segmentation (e.g. a small U-Net on a toy or public
+  medical dataset).
+- Use realistic domain shifts (real multi-scanner / multi-site data) instead of
+  synthetic transforms.
 - Add more strategies for heterogeneity (FedProx, SiloBN, FedBN variants,
-  personalised FL) and stronger evaluation (per-site + unseen-site tests).
+  personalised FL) and stronger evaluation (per-site and unseen-site tests).
 - Study label/quantity skew in addition to feature skew.
 
 ## References
