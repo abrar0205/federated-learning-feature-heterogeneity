@@ -1,0 +1,13 @@
+# Core deep learning
+torch>=1.12
+torchvision>=0.13
+
+# Numerics / data handling
+numpy>=1.21
+pandas>=1.3
+
+# Plotting
+matplotlib>=3.4
+
+# Config files
+pyyaml>=5.4

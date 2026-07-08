@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# FedBN under simulated client feature heterogeneity on CIFAR-10
+#
+# FedBN is identical to FedAvg EXCEPT that BatchNorm parameters and running
+# statistics are never aggregated: every client keeps its own BatchNorm layers
+# local. See src/federated/fedbn.py for the rationale.
+# ---------------------------------------------------------------------------
+algorithm: fedbn
+
+# Reproducibility
+seed: 42
+device: auto              # auto | cpu | cuda
+
+# Federated setup
+num_clients: 5
+rounds: 10
+local_epochs: 1
+
+# Local optimisation (plain SGD)
+batch_size: 64
+lr: 0.01
+momentum: 0.9
+
+# Data.
+# Kept deliberately small so the whole benchmark runs on a CPU in a few minutes.
+# Set train_samples_per_client / test_samples_per_client to null to use the
+# full CIFAR-10 partition (10000 train / 2000 test per client with 5 clients).
+data_root: data
+train_samples_per_client: 2000
+test_samples_per_client: 1000
+
+# Output
+results_csv: experiments/results.csv

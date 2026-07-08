@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Downloaded datasets (CIFAR-10 is fetched automatically at runtime)
+data/
+*.tar.gz
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.ipynb_checkpoints/
+
+# Keep the results/plots folders but ignore local scratch runs if desired
+# (results.csv and plots/*.png are intentionally tracked so the repo shows outputs)
